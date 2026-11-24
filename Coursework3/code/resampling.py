@@ -16,15 +16,16 @@ def normalize(X_train, X_test):
 def compute_and_time_matrices(
         X_train: np.ndarray,
           X_test: np.ndarray,
-        dtw_dict: dict,
+        method: str,
+        param_dict: dict,
           n_jobs: int = -1
           ):
     t0 = time.perf_counter()
-    D_train = pairwise_distance(X_train, n_jobs=n_jobs, method="dtw", window=0.1)
+    D_train = pairwise_distance(X_train, n_jobs=n_jobs, method=method, **param_dict)
     train_mat_time = time.perf_counter() - t0
 
     t0 = time.perf_counter()
-    D_test = pairwise_distance(X_test, X_train, n_jobs=n_jobs, method="dtw", window=0.1)
+    D_test = pairwise_distance(X_test, X_train, n_jobs=n_jobs, method=method, **param_dict)
     test_mat_time = time.perf_counter() - t0
 
     return D_train, D_test, train_mat_time, test_mat_time
@@ -54,7 +55,7 @@ def load_or_calculate_cache(
                 float(data["test_time"]),
             )
     else:
-        D_train, D_test, train_mat_time, test_mat_time = compute_and_time_matrices(X_train, X_test, param_dict)
+        D_train, D_test, train_mat_time, test_mat_time = compute_and_time_matrices(X_train, X_test, method, param_dict)
         save_cache(cache_dir, dataset, resample_id, param_dict, method, D_train, D_test, train_mat_time, test_mat_time)
         return D_train, D_test, train_mat_time, test_mat_time
 
@@ -77,16 +78,18 @@ def save_cache(cache_dir: Path, dataset: str, resample_id: int, param_dict: dict
         return False
     return True
 
+def load_normalized_resample(setname, resample):
+    X_train, y_train, X_test, y_test = load_resample(setname, resample)
+    X_train, X_test = normalize(X_train, X_test)
+    return X_train, y_train, X_test, y_test
 
-
-
-for setname in DATASETS:
-    print("Computing matrices for " + setname)
-    for resample in range(N_RESAMPLES):
-        X_train, y_train, X_test, y_test = load_resample(setname, resample)
-        X_train, X_test = normalize(X_train, X_test)
-        cache_dir = Path("../cache")
-        if not cache_dir.exists():
-            cache_dir.mkdir(parents=True, exist_ok=True)
-        D_train, D_test, train_mat_time, test_mat_time = load_or_calculate_cache(cache_dir, setname, resample, {}, "dtw",X_train, X_test)
+if __name__ == "__main__":
+    cache_dir = Path("cache")
+    if not cache_dir.exists():
+        cache_dir.mkdir(parents=True, exist_ok=True)
+    for setname in DATASETS:
+        print("Computing matrices for " + setname)
+        for resample in range(N_RESAMPLES):
+            X_train, y_train, X_test, y_test = load_normalized_resample(setname, resample)
+            D_train, D_test, train_mat_time, test_mat_time = load_or_calculate_cache(cache_dir, setname, resample, {}, "dtw",X_train, X_test)
 
